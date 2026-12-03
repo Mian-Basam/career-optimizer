@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "system": "You are an expert career coach, recruiter and copywriter. Follow the task exactly, stay factual, and write in clean Markdown.",
+  "rules": "Rules: Never invent metrics, employers, tools or achievements. Where a number is missing, write a placeholder like [X%] or [metric?] and say what I could measure. Avoid buzzwords: \"passionate\", \"results-driven\", \"dynamic\", \"guru\", \"ninja\", \"team player\". Write the output in clean Markdown.",
+  "modes": {
+    "linkedin": {
+      "label": "LinkedIn profile",
+      "sourceLabel": "Your current LinkedIn profile",
+      "sourcePlaceholder": "Paste your headline, About, Experience and Skills",
+      "contextTemplate": "MY CONTEXT\n- Target role(s): {{role}}\n- Target industry/companies: {{industry}}\n- Years of experience: {{years}}\n- Top strengths: {{strengths}}\n- Proof points (real numbers only): {{proof}}\n- Tone: {{tone}}\n\nMY CURRENT LINKEDIN PROFILE:\n{{source}}",
+      "prompts": [
+        {
+          "id": "audit",
+          "title": "Full profile audit",
+          "description": "Scores, top fixes and rewrites for every section",
+          "text": "Act as a LinkedIn profile strategist who has reviewed thousands of profiles for technical recruiters.\nAudit my profile and return:\n1. A score out of 10 for each section (Headline, About, Experience, Skills, Featured), with one line on why.\n2. The 3 highest-impact fixes, ranked.\n3. Exact rewrites for each section, ready to paste.\n4. The 10–15 keywords recruiters for my target role would search, and where each should appear."
+        },
+        {
+          "id": "kw",
+          "title": "Keyword optimization",
+          "description": "Find missing recruiter-search keywords and work them in",
+          "text": "Act as a LinkedIn Recruiter search specialist.\n1. List the 15 keywords and phrases recruiters most likely use to find someone for my target role, grouped as: job titles, hard skills, tools, domain terms.\n2. Show which are already in my profile and which are missing.\n3. Rewrite only the sentences that need changes so missing keywords fit naturally. Show each as Before → After.\n4. Recommend my top 5 pinned skills.\nUse each keyword at most twice across the profile. Every sentence must read naturally to a human first."
+        },
+        {
+          "id": "head",
+          "title": "Headline",
+          "description": "5 options under 220 characters",
+          "text": "Act as a LinkedIn personal branding expert.\nWrite 5 headline options, each under 220 characters, with the most important keywords in the first 60 characters.\nUse a different formula for each:\n1. Role | Specialty | Proof point\n2. I help [who] achieve [result] through [how]\n3. Role + top 3 skills/tools\n4. Role at Company | Past credibility | Focus area\n5. Something creative but still searchable\nFor each, add one line on who it appeals to. Then recommend one."
+        },
+        {
+          "id": "uvp",
+          "title": "Unique value proposition",
+          "description": "5 opening hooks for your About section",
+          "text": "Act as a personal branding strategist.\nWrite 5 Unique Value Propositions for the opening line of my About section. Each must be under 25 words; say who I help, what result I deliver and what makes me different; and fit in the first 2 lines LinkedIn shows before \"see more\".\nAngles: outcome-led, expertise-led, story-led, contrarian, niche-specialist. Then say which you'd pick and why."
+        },
+        {
+          "id": "about",
+          "title": "About section",
+          "description": "200–260 word rewrite, mobile-friendly",
+          "text": "Act as a top-tier LinkedIn copywriter.\nRewrite my About section in 200–260 words, first person:\n- Lines 1–2: a hook that makes someone click \"see more\" (no \"Hi, I'm...\")\n- Para 2: what I do and the problems I solve\n- Para 3: 2–3 specific achievements with numbers\n- Para 4: how I work / what makes me different\n- A \"Core skills:\" line with 8–10 keywords\n- Closing line: what I'm open to and how to reach me\nWarm, clear, confident. Short paragraphs that are easy to skim on mobile."
+        },
+        {
+          "id": "exp",
+          "title": "Experience section",
+          "description": "Outcome-focused bullets for every role",
+          "text": "Act as a resume and LinkedIn optimization specialist.\nRewrite each role in my Experience section as:\n- A one-line summary of scope (team size, product, users, budget)\n- 3–5 bullets: Action verb + what I did + measurable result + skill/tool used\n- A \"Skills:\" line with 4–6 relevant keywords\nMost impressive outcome first; each bullet 1–2 lines with a different strong verb; roles older than 7 years get 2 bullets max.\nAfter the rewrite, list questions whose answers would make the bullets stronger."
+        },
+        {
+          "id": "pitch",
+          "title": "30-second pitch",
+          "description": "Spoken intro for networking and interviews",
+          "text": "Act as a career storyteller and pitch coach.\nWrite a 30-second spoken pitch (75–85 words): Hook → Proof (one specific achievement) → Value → Close (what I'm looking for).\nGive 2 versions: A) Conversational, for networking and video intros; B) Polished, for interviews.\nShort sentences, natural out loud, no jargon stacking. Bold the one line to emphasize most."
+        }
+      ]
+    },
+    "resume": {
+      "label": "Resume",
+      "sourceLabel": "Your current resume",
+      "sourcePlaceholder": "Paste your full resume text",
+      "contextTemplate": "MY CONTEXT\n- Target role(s): {{role}}\n- Target industry/companies: {{industry}}\n- Years of experience: {{years}}\n- Top strengths: {{strengths}}\n- Proof points (real numbers only): {{proof}}\n- Tone: {{tone}}\n- Job description:\n{{jd}}\n\nMY CURRENT RESUME:\n{{source}}",
+      "prompts": [
+        {
+          "id": "ats",
+          "title": "Resume audit and ATS match",
+          "description": "Match score, missing keywords, parsing risks",
+          "text": "Act as a senior technical recruiter and ATS expert.\nReview my resume against the job description and return:\n1. A match score out of 100, with a one-line explanation.\n2. Missing keywords and skills, grouped as must-have and nice-to-have.\n3. The 5 biggest weaknesses, ranked by impact.\n4. Anything that could break ATS parsing (tables, columns, icons, headers/footers, unusual section names).\n5. What a recruiter would notice in a 6-second scan, good and bad.\nDiagnose only; do not rewrite."
+        },
+        {
+          "id": "tailor",
+          "title": "Tailor to this job",
+          "description": "Full tailored resume plus a change log",
+          "text": "Act as a resume strategist who tailors resumes for specific roles.\n1. Reorder sections and bullets so the most relevant experience comes first.\n2. Mirror the job description's exact wording for skills and tools I genuinely have.\n3. Cut or shorten anything irrelevant.\n4. Return the full tailored resume, ready to paste.\n5. Then a table: Section | Change | Why.\nIf the job asks for something I lack, list it under \"Gaps to address\" instead of faking it."
+        },
+        {
+          "id": "sum",
+          "title": "Professional summary",
+          "description": "3 versions, 50–70 words each",
+          "text": "Act as an executive resume writer.\nWrite 3 versions of a professional summary for the top of my resume. Each: 3–4 lines (50–70 words); opens with my title and years of experience; includes 1 quantified achievement and 3–4 keywords from the job description; ends with the value I bring to this role.\nVersions: A) Achievement-led B) Skills-led C) Leadership-led. Recommend one and say why.\nNo first person (\"I\")."
+        },
+        {
+          "id": "bul",
+          "title": "Rewrite experience bullets",
+          "description": "XYZ formula, Before → After",
+          "text": "Act as a resume writer who specializes in achievement-based bullets.\nRewrite every bullet in my Experience section using the XYZ formula: \"Accomplished [X], as measured by [Y], by doing [Z].\"\nFor each role: 3–5 bullets, most impressive first; each 1–2 lines starting with a different strong action verb; weave in job-description keywords where true; show Before → After for each bullet.\nOlder roles (7+ years) get 2 bullets max."
+        },
+        {
+          "id": "skills",
+          "title": "Skills section for ATS",
+          "description": "Grouped, job-description spelling, evidence gaps",
+          "text": "Act as an ATS optimization specialist.\n1. Group my skills into 3–5 categories (e.g., Languages, Frameworks, Cloud & DevOps, Tools, Methods).\n2. Put skills named in the job description first, using its exact spelling.\n3. Remove outdated, generic or obvious skills.\n4. Flag any skill I list but never prove in my Experience section, and suggest where to prove it.\nPlain text only, no rating bars or icons. Only skills I actually have."
+        },
+        {
+          "id": "cond",
+          "title": "Condense to 1–2 pages",
+          "description": "Tighter resume plus a list of what was cut",
+          "text": "Act as a resume editor.\nShorten my resume to 1 page if I have under 8 years of experience, otherwise 2 pages, without losing impact:\n1. Cut weak, repeated or irrelevant bullets first.\n2. Remove filler words; merge similar bullets.\n3. Shorten or drop old roles, coursework and outdated projects.\n4. Keep every number and every job-description keyword.\nReturn the condensed resume, then a list of what you removed."
+        },
+        {
+          "id": "proof",
+          "title": "Final proofread",
+          "description": "Errors, tense, formatting, missing contacts",
+          "text": "Act as a meticulous resume proofreader.\nCheck for: spelling, grammar and punctuation; tense consistency (past for past roles, present for current); consistent dates, bullets and capitalization; repeated verbs or phrases; unclear acronyms; missing contact details (email, phone, LinkedIn, GitHub/portfolio).\nReturn a table: Location | Problem | Fix. Then give the corrected resume."
+        }
+      ]
+    }
+  }
+}

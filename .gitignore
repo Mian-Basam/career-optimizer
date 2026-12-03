@@ -1,0 +1,17 @@
+# Your own edited prompts stay on your computer
+prompts.user.json
+prompts.user.json.tmp
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Environment files that may hold API keys
+.env
+.env.*

@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LinkedIn and Resume Optimizer</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b1020,#e8ecfa);--mute:light-dark(#566079,#9aa6c6);
+--zone:light-dark(#eef2ff,#121a33);--line:light-dark(#d5ddf5,#24305a);--co:#1240e0;--co2:light-dark(#1240e0,#7c9bff);--card:light-dark(#fff,#0f1528);
+--bad:light-dark(#b42318,#ff8a80);--ok:light-dark(#0b7a3b,#6fdc9b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+.strip{background:var(--co);color:#fff;padding:18px max(4vw,16px) 0}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.strip h1{margin:0;font-size:clamp(22px,3vw,30px);line-height:1.15;font-weight:650}
+.strip p{margin:4px 0 14px;opacity:.88}
+.modelpill{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer;min-height:40px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{border:0;background:transparent;color:#fff;opacity:.82;font:inherit;font-weight:600;padding:11px 16px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer}
+.tab[aria-selected=true]{background:var(--bg);color:var(--co2);opacity:1}
+:focus-visible{outline:3px solid #ff9f1a;outline-offset:2px}
+.wrap{max-width:1280px;margin:0 auto;padding:22px max(3vw,14px) 48px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:22px;align-items:start}
+@media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--zone);border:1px solid var(--line);border-radius:14px;padding:18px}
+.panel h2{font-size:18px;margin:0 0 4px}
+.hint{color:var(--mute);font-size:14px;margin:0 0 12px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
+label small{font-weight:400;color:var(--mute)}
+input,textarea,select{width:100%;font-size:15px;line-height:1.45;font-family:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:42px}
+textarea{resize:vertical;min-height:110px}
+textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:13.5px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}}
+.chips{display:grid;gap:8px;margin-top:6px}
+.chip{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;margin:0;font-weight:400}
+.chip input{width:18px;height:18px;min-height:0;margin:3px 0 0;flex:none;accent-color:var(--co)}
+.chip b{display:block;font-size:15px}.chip span{color:var(--mute);font-size:13px}
+.chip:has(input:checked){border-color:var(--co2);box-shadow:inset 0 0 0 1px var(--co2)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.btn{font:inherit;font-size:15px;font-weight:600;border-radius:10px;min-height:42px;padding:8px 16px;cursor:pointer;border:1px solid var(--co2);background:var(--card);color:var(--co2)}
+.btn.primary{background:var(--co);border-color:var(--co);color:#fff}
+.btn.ghost{border-color:var(--line);color:var(--ink)}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn.sm{min-height:34px;padding:4px 10px;font-size:13px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.check{display:flex;gap:8px;align-items:center;font-weight:400;margin:0}
+.check input{width:18px;height:18px;min-height:0;accent-color:var(--co)}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:14px;min-height:540px;display:flex;flex-direction:column}
+@media(min-width:921px){.sheet{position:sticky;top:14px;max-height:calc(100vh - 28px)}}
+.sheet header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--zone);border-radius:14px 14px 0 0}
+.sheet header h2{margin:0;font-size:18px}
+.status{font-size:14px;color:var(--mute)}
+.out{padding:16px 22px;overflow:auto;flex:1}
+.out h1,.out h2,.out h3,.out h4{font-size:17px;line-height:1.25;margin:20px 0 8px}
+.out h2.sec{font-size:20px;color:var(--co2);border-top:2px solid var(--co2);padding-top:12px;margin-top:26px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.out h2.sec:first-child{margin-top:0}
+.out code{background:var(--zone);padding:1px 5px;border-radius:5px}
+.out pre{background:var(--zone);padding:12px;border-radius:10px;white-space:pre-wrap}
+.out table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0;display:block;overflow-x:auto}
+.out td,.out th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.empty{color:var(--mute);display:grid;place-items:center;min-height:400px;text-align:center}
+.err{color:var(--bad)}.okc{color:var(--ok)}
+[hidden]{display:none!important}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+.pcard .head{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.pcard .head b{font-size:15px}
+.badge{font-size:12px;border-radius:999px;padding:2px 8px;background:var(--zone);color:var(--mute);border:1px solid var(--line)}
+.badge.mod{color:#b45309;border-color:#f3c88b}
+.savebar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0;margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+dialog{border:1px solid var(--line);border-radius:14px;padding:0;background:var(--bg);color:var(--ink);width:min(900px,94vw);max-height:90vh}
+dialog::backdrop{background:rgba(5,10,30,.55)}
+dialog .dh{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+dialog .db{padding:14px 18px;overflow:auto;max-height:65vh}
+dialog .df{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.ph{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:p 1.2s ease-in-out infinite}@keyframes p{50%{opacity:.4}}}
+.selsm{width:auto;min-height:34px;padding:4px 8px;font-size:13px}
+.srchead{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.srchead .btn{margin-bottom:6px}
+.warn{color:#b45309}
+.orig{display:none;white-space:pre-wrap;font-size:14px;line-height:1.5}
+.orig h2{font-size:20px;color:var(--co2);border-top:2px solid var(--co2);padding-top:12px;margin:0 0 10px}
+#v-run.cmp{grid-template-columns:minmax(0,1fr)}
+#v-run.cmp #form{display:none}
+#v-run.cmp .out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+#v-run.cmp .orig{display:block;padding-right:20px;border-right:1px solid var(--line)}
+@media(max-width:920px){#v-run.cmp .out{grid-template-columns:minmax(0,1fr)}#v-run.cmp .orig{border:0;padding:0}}
+@media print{
+  :root{color-scheme:light}
+  body{background:#fff;color:#000;font-size:12pt}
+  .strip,#form,.sheet header,.orig,#v-prompts,#v-settings,dialog,.out h2.sec button{display:none!important}
+  .wrap{padding:0;max-width:none}
+  .grid,#v-run.cmp,#v-run.cmp .out{display:block}
+  .sheet{position:static;max-height:none;min-height:0;border:0}
+  .out{overflow:visible;padding:0}
+  .out h2.sec{color:#000;border-color:#000;break-after:avoid}
+  .out h3,.out h4{break-after:avoid}
+  .out li,.out tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="strip">
+  <div class="top">
+    <div>
+      <h1>LinkedIn and Resume Optimizer</h1>
+      <p>Runs on your computer. Pick any LLM, edit any prompt.</p>
+    </div>
+    <button class="modelpill" id="pill" type="button">Model: not set</button>
+  </div>
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" data-view="linkedin">LinkedIn profile</button>
+    <button class="tab" role="tab" data-view="resume">Resume</button>
+    <button class="tab" role="tab" data-view="prompts">Edit prompts</button>
+    <button class="tab" role="tab" data-view="settings">Model and API keys</button>
+  </div>
+</div>
+
+<main class="wrap">
+  <!-- OPTIMIZE VIEW -->
+  <section id="v-run" class="grid">
+    <form class="panel" id="form" autocomplete="off">
+      <h2>1. Your context</h2>
+      <p class="hint">Shared by both tabs. Saved in this browser.</p>
+      <div class="row">
+        <div><label for="f-role">Target role</label><input id="f-role" placeholder="Senior Software Engineer"></div>
+        <div><label for="f-years">Years of experience</label><input id="f-years" placeholder="6"></div>
+      </div>
+      <label for="f-industry">Target industry or companies</label><input id="f-industry" placeholder="EdTech, product companies, remote roles">
+      <label for="f-strengths">Top 3 strengths</label><input id="f-strengths" placeholder="System design, mentoring, shipping fast">
+      <label for="f-proof">Proof points <small>(real numbers only)</small></label>
+      <textarea id="f-proof" style="min-height:76px" placeholder="Cut build time 40%; led a team of 5; course reached 20k learners"></textarea>
+      <label for="f-tone">Tone</label><input id="f-tone" placeholder="Confident but not salesy">
+      <div id="jdWrap" hidden>
+        <label for="f-jd">Job description <small>(leave empty for a general resume)</small></label>
+        <textarea id="f-jd" placeholder="Paste the full job posting here"></textarea>
+      </div>
+      <div class="srchead">
+        <label for="f-source" id="sourceLabel">Your current profile</label>
+        <button class="btn ghost sm" type="button" id="upBtn" title="Word (.docx), PDF or text file">Upload a file</button>
+        <input type="file" id="upFile" accept=".docx,.pdf,.txt,.md" hidden>
+      </div>
+      <p class="hint" id="upNote" hidden></p>
+      <textarea id="f-source" style="min-height:170px"></textarea>
+
+      <h2 style="margin-top:22px">2. What to improve</h2>
+      <p class="hint">Each one runs as its own section. Change the wording in <a href="#" id="toPrompts">Edit prompts</a>.</p>
+      <div class="chips" id="chips"></div>
+
+      <div class="actions">
+        <button class="btn primary" type="submit" id="run">Optimize</button>
+        <label class="check"><input type="checkbox" id="review"> Review and edit prompt before sending</label>
+      </div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="chain"> Use earlier results in later prompts <small>&nbsp;(runs one at a time, so it's slower)</small></label>
+      <div class="actions" style="margin-top:8px">
+        <button class="btn ghost sm" type="button" id="copyPrompt">Copy prompt (use in any chat app)</button>
+      </div>
+    </form>
+
+    <section class="sheet" aria-live="polite">
+      <header>
+        <h2>Result</h2>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span class="status" id="status">Ready</span>
+          <button class="btn sm" type="button" id="stop" hidden>Stop</button>
+          <select class="selsm" id="hist" aria-label="Past results" hidden></select>
+          <button class="btn sm" type="button" id="cmpBtn" disabled>Compare with original</button>
+          <button class="btn sm" type="button" id="copyOut" disabled>Copy</button>
+          <button class="btn sm" type="button" id="dlOut" disabled>.md</button>
+          <button class="btn sm" type="button" id="dlDocx" disabled>Word</button>
+          <button class="btn sm" type="button" id="dlPdf" disabled title="Opens the print dialog: choose Save as PDF">PDF</button>
+        </div>
+      </header>
+      <div class="out" id="out"><div class="orig" id="orig"></div><div id="res"><div class="empty">Your rewrites will appear here.<br>Fill in your context, pick what to improve, then press Optimize.</div></div></div>
+    </section>
+  </section>
+
+  <!-- PROMPT EDITOR -->
+  <section id="v-prompts" hidden>
+    <div class="panel">
+      <h2>Edit prompts</h2>
+      <p class="hint">Changes are saved to <span class="ph">prompts.user.json</span> next to the app. The originals in <span class="ph">prompts.json</span> are never changed, so you can always reset.</p>
+      <div class="row">
+        <div><label for="ed-mode">Prompt set</label>
+          <select id="ed-mode"><option value="linkedin">LinkedIn profile</option><option value="resume">Resume</option><option value="_general">General (system prompt and rules)</option></select></div>
+        <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap"><span id="custBadge" class="badge">Using defaults</span></div>
+      </div>
+      <div id="editor"></div>
+      <div class="savebar">
+        <button class="btn primary" id="saveP" type="button">Save prompts</button>
+        <button class="btn ghost" id="discardP" type="button">Discard unsaved changes</button>
+        <button class="btn danger" id="resetAll" type="button">Reset everything to defaults</button>
+        <span class="status" id="pStatus"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="v-settings" hidden>
+    <div class="panel" style="max-width:760px">
+      <h2>Model and API keys</h2>
+      <p class="hint">Keys are stored in this browser only and sent straight to the provider through the local server. Nothing goes anywhere else.</p>
+      <label for="s-provider">Provider</label>
+      <select id="s-provider"></select>
+      <div id="keyWrap">
+        <label for="s-key">API key <small id="envNote"></small></label>
+        <div style="display:flex;gap:8px"><input id="s-key" type="password" placeholder="Paste your API key"><button class="btn ghost" type="button" id="showKey">Show</button></div>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="s-remember"> Remember API keys on this computer</label>
+        <p class="hint" style="margin:4px 0 0">Turn this off to keep keys only until you close this tab. You'll paste them again next time.</p>
+      </div>
+      <label for="s-base">Base URL <small>(change only for a proxy or custom server)</small></label>
+      <input id="s-base">
+      <label for="s-model">Model</label>
+      <div style="display:flex;gap:8px"><input id="s-model" list="modelList" placeholder="Type a model name or load the list"><button class="btn" type="button" id="loadModels">Load models</button></div>
+      <datalist id="modelList"></datalist>
+      <p class="hint" id="modelNote" style="margin-top:6px"></p>
+      <div class="row">
+        <div><label for="s-temp">Temperature <small>(blank = provider default)</small></label><input id="s-temp" type="number" step="0.1" min="0" max="2" placeholder="e.g. 0.7"></div>
+        <div><label for="s-max">Max output tokens</label><input id="s-max" type="number" min="256" step="256" value="4096"></div>
+      </div>
+      <div class="row">
+        <div><label for="s-par">Prompts to run at once <small>(1 to 4)</small></label><input id="s-par" type="number" min="1" max="4" step="1" value="3"></div>
+        <div style="display:flex;align-items:flex-end"><p class="hint" style="margin:0 0 10px">Higher is faster. Use 1 for local models on a slow computer, or if the provider says you've hit a rate limit.</p></div>
+      </div>
+      <div class="actions">
+        <button class="btn primary" type="button" id="testBtn">Test connection</button>
+        <span class="status" id="sStatus"></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <div class="dh"><b>Review prompts before sending</b><button class="btn ghost sm" id="dlgX" type="button">Close</button></div>
+  <div class="db" id="dlgBody"></div>
+  <div class="df"><button class="btn ghost" id="dlgCancel" type="button">Cancel</button><button class="btn primary" id="dlgSend" type="button">Send</button></div>
+</dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('opt.'+k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('opt.'+k, JSON.stringify(v)); }catch(e){} }
+};
+
+let PROVIDERS = [], PROMPTS = null, DEFAULTS = null, draft = null, customized = false;
+let view = store.get('view','linkedin'), ctrl = null, lastMd = '';
+let current = null, raf = 0;   // current = {id, date, view, source, parts:[{title,text,err,...}]}
+const CUT_MARK = '[Cut off:';
+const HISTORY_MAX = 10;
+const FIELDS = ['role','years','industry','strengths','proof','tone','jd'];
+const form = store.get('form', {});
+const sources = store.get('sources', {linkedin:'', resume:''});
+const picked = store.get('picked', {});
+const settings = store.get('settings', {provider:'ollama', perProvider:{}});
+
+/* ---------------- views ---------------- */
+function setView(v){
+  if(view==='linkedin'||view==='resume') sources[view] = $('f-source').value;
+  view = v; store.set('view', v);
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected', t.dataset.view===v));
+  $('v-run').hidden = !(v==='linkedin'||v==='resume');
+  $('v-prompts').hidden = v!=='prompts';
+  $('v-settings').hidden = v!=='settings';
+  if(v==='linkedin'||v==='resume') renderRun();
+  if(v==='prompts') renderEditor();
+  if(v==='settings') renderSettings();
+  saveForm();
+}
+
+/* ---------------- run view ---------------- */
+function mode(){ return PROMPTS.modes[view]; }
+function renderRun(){
+  const m = mode();
+  $('jdWrap').hidden = view!=='resume';
+  $('sourceLabel').textContent = m.sourceLabel;
+  $('f-source').placeholder = m.sourcePlaceholder || '';
+  $('f-source').value = sources[view] || '';
+  if(!picked[view]) picked[view] = m.prompts.length ? [m.prompts[0].id] : [];
+  $('chips').innerHTML = m.prompts.map(p=>`<label class="chip"><input type="checkbox" value="${esc(p.id)}" ${picked[view].includes(p.id)?'checked':''}><div><b>${esc(p.title)}</b><span>${esc(p.description||'')}</span></div></label>`).join('')
+    || '<p class="hint">No prompts in this set. Add some in Edit prompts.</p>';
+}
+function saveForm(){
+  FIELDS.forEach(f=>form[f] = $('f-'+f).value);
+  if(view==='linkedin'||view==='resume') sources[view] = $('f-source').value;
+  store.set('form', form); store.set('sources', sources); store.set('picked', picked); store.set('chain', $('chain').checked);
+}
+function fill(tpl){
+  const vals = {}; FIELDS.forEach(f=> vals[f] = $('f-'+f).value.trim());
+  vals.source = $('f-source').value.trim();
+  if(!vals.jd) vals.jd = '(none given: optimize for the target role in general)';
+  return tpl.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k)=> k in vals ? (vals[k] || '(not given)') : _);
+}
+function compose(p){
+  return `${fill(mode().contextTemplate)}\n\n---\nTASK\n${fill(p.text)}\n\n${PROMPTS.rules||''}`.trim();
+}
+function selected(){ return mode().prompts.filter(p=>picked[view].includes(p.id)); }
+function validate(){
+  if(!$('f-source').value.trim()){ setStatus(view==='linkedin'?'Paste your LinkedIn profile first.':'Paste your resume first.', true); $('f-source').focus(); return false; }
+  if(!selected().length){ setStatus('Pick at least one thing to improve.', true); return false; }
+  return true;
+}
+function setStatus(t, bad){ $('status').textContent = t; $('status').className = 'status' + (bad?' err':''); }
+
+/* markdown (escaped first, then a small safe subset) */
+function inl(s){ return s.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g,'$1<i>$2</i>'); }
+function md(src){
+  const L = esc(src).split('\n'); let h='', list=null, code=false, tbl=[];
+  const close=()=>{ if(list){h+=`</${list}>`;list=null;} if(tbl.length){ h+='<table>'+tbl.map((r,i)=>'<tr>'+r.map(c=>i?`<td>${inl(c)}</td>`:`<th>${inl(c)}</th>`).join('')+'</tr>').join('')+'</table>'; tbl=[]; } };
+  for(const raw of L){
+    const l = raw.replace(/\s+$/,''); let m;
+    if(/^\s*```/.test(l)){ close(); h += code?'</pre>':'<pre>'; code=!code; continue; }
+    if(code){ h += l+'\n'; continue; }
+    if(/^\s*\|.*\|\s*$/.test(l)){ if(list){h+=`</${list}>`;list=null;} const c=l.trim().slice(1,-1).split('|').map(x=>x.trim()); if(!c.every(x=>/^:?-{2,}:?$/.test(x))) tbl.push(c); continue; }
+    if(tbl.length) close();
+    if(m=l.match(/^(#{1,6})\s+(.*)/)){ close(); const n=Math.min(m[1].length+1,4); h+=`<h${n}>${inl(m[2])}</h${n}>`; continue; }
+    if(m=l.match(/^\s*[-*•]\s+(.*)/)){ if(list!=='ul'){close();h+='<ul>';list='ul';} h+=`<li>${inl(m[1])}</li>`; continue; }
+    if(m=l.match(/^\s*\d+[.)]\s+(.*)/)){ if(list!=='ol'){close();h+='<ol>';list='ol';} h+=`<li>${inl(m[1])}</li>`; continue; }
+    if(/^\s*(-{3,}|\*{3,})\s*$/.test(l)){ close(); h+='<hr>'; continue; }
+    if(!l.trim()){ close(); continue; }
+    close(); h+=`<p>${inl(l)}</p>`;
+  }
+  close(); if(code) h+='</pre>'; return h;
+}
+/* Each section's HTML is cached and rebuilt only when that section changes. */
+function partHtml(p, i){
+  const key = `${p.text.length}|${p.busy}|${p.waiting}|${p.skipped}|${p.err||''}`;
+  if(p._key === key) return p._html;
+  p._key = key;
+  return p._html = `<h2 class="sec"><span>${esc(p.title)}</span>${p.text&&!p.busy?`<button class="btn sm ghost" data-copy="${i}" type="button">Copy</button>`:''}</h2>`
+    + (p.text ? md(p.text) : p.busy ? '<p class="status pulse">Working…</p>' : p.waiting ? '<p class="status">Waiting for a free slot…</p>' : p.skipped ? '<p class="status">Not run.</p>' : '')
+    + (p.err ? `<p class="err">${esc(p.err)}</p>` : '');
+}
+function show(){
+  const parts = current ? current.parts : [];
+  lastMd = parts.filter(p=>p.text).map(p=>`## ${p.title}\n\n${p.text}`).join('\n\n');
+  $('res').innerHTML = parts.map(partHtml).join('');
+  $('orig').innerHTML = `<h2>Original</h2>${esc(current?.source || '')}`;
+  const none = !lastMd.trim();
+  $('copyOut').disabled = $('dlOut').disabled = $('dlDocx').disabled = $('dlPdf').disabled = none;
+  $('cmpBtn').disabled = !current;
+}
+/* While text streams in, redraw at most once per screen refresh. */
+function queueShow(){ if(!raf) raf = requestAnimationFrame(()=>{ raf = 0; show(); }); }
+
+async function callLLM(prompt, onText, signal){
+  const s = cur();
+  const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, signal,
+    body: JSON.stringify({provider:settings.provider, apiKey:s.key||'', baseUrl:s.base||'', model:s.model||'',
+      temperature:settings.temperature ?? '', maxTokens:settings.maxTokens||4096, system:PROMPTS.system||'', prompt})});
+  if(!res.ok){
+    let j = {}; try{ j = await res.json(); }catch(x){}
+    const err = new Error(j.error || 'HTTP '+res.status);
+    err.fatal = !!j.fatal;   // the server marks errors that would hit every prompt (key, model, URL)
+    throw err;
+  }
+  const rd = res.body.getReader(), dec = new TextDecoder(); let text = '';
+  for(;;){ const {done, value} = await rd.read(); if(done) break; text += dec.decode(value, {stream:true}); onText(text); }
+  return text;
+}
+
+function withEarlier(prompt, parts, i){
+  const prev = parts.slice(0, i).filter(q=>q.text.trim());
+  if(!prev.length) return prompt;
+  const clip = t => t.length > 8000 ? t.slice(0, 8000) + '\n[…shortened]' : t;
+  return `${prompt}\n\n---\nEARLIER RESULTS FROM THIS RUN\nBuild on these where they help. Stay consistent with them and don't repeat the same advice.\n\n`
+    + prev.map(q=>`## ${q.title}\n${clip(q.text)}`).join('\n\n');
+}
+
+async function runItems(items){
+  const chain = $('chain').checked;
+  const limit = chain ? 1 : Math.max(1, Math.min(4, +settings.parallel || 3));
+  current = {id: Date.now().toString(36), date: Date.now(), view, source: $('f-source').value,
+    parts: items.map(x=>({title:x.title, text:'', busy:false, waiting:true}))};
+  const parts = current.parts;
+  ctrl = new AbortController(); const signal = ctrl.signal;
+  $('run').disabled = true; $('stop').hidden = false; $('hist').disabled = true; show();
+  let next = 0, fatal = false;
+  const progress = ()=>{
+    const done = parts.filter(p=>!p.busy && !p.waiting).length, running = parts.filter(p=>p.busy).length;
+    setStatus(`Writing… ${done} of ${parts.length} done` + (running > 1 ? `, ${running} at once` : ''));
+  };
+  async function worker(){
+    while(!signal.aborted && !fatal && next < items.length){
+      const i = next++, p = parts[i];
+      p.waiting = false; p.busy = true; progress(); queueShow();
+      const prompt = chain ? withEarlier(items[i].prompt, parts, i) : items[i].prompt;
+      try{ p.text = await callLLM(prompt, t=>{ p.text = t; queueShow(); }, signal); }
+      catch(e){ if(!signal.aborted){ p.err = e.message || String(e); if(e.fatal) fatal = true; } }
+      p.busy = false; p.cut = p.text.includes(CUT_MARK); progress(); queueShow();
+    }
+  }
+  await Promise.all(Array.from({length: Math.min(limit, items.length)}, worker));
+  parts.forEach(p=>{ if(p.waiting){ p.waiting = false; p.skipped = true; } p.busy = false; });
+  show();
+  const failed = parts.filter(p=>p.err).length, cut = parts.filter(p=>p.cut).length;
+  if(signal.aborted) setStatus('Stopped');
+  else if(fatal) setStatus('Stopped: fix the problem shown in red (Model and API keys), then run again.', true);
+  else if(failed) setStatus(`Finished, but ${failed} section${failed>1?'s':''} failed. See the red notes.`, true);
+  else if(cut){ setStatus(`Done, but ${cut} section${cut>1?'s were':' was'} cut off. Raise Max output tokens and run ${cut>1?'them':'it'} again.`); $('status').classList.add('warn'); }
+  else setStatus('Done. Check placeholders like [X%] before pasting.');
+  saveHistory(current);
+  $('run').disabled = false; $('stop').hidden = true; $('hist').disabled = false; ctrl = null;
+}
+
+/* ---------------- history ---------------- */
+function getHistory(){ const h = store.get('history', []); return Array.isArray(h) ? h : []; }
+function saveHistory(run){
+  const parts = run.parts.filter(p=>p.text.trim()).map(p=>({title:p.title, text:p.text, err:p.err||'', cut:!!p.cut}));
+  if(!parts.length) return;
+  let list = [{id:run.id, date:run.date, view:run.view, source:run.source, parts}, ...getHistory().filter(h=>h.id!==run.id)].slice(0, HISTORY_MAX);
+  // If the browser's storage is full, drop the oldest runs until it fits.
+  while(list.length){
+    try{ localStorage.setItem('opt.history', JSON.stringify(list)); break; }catch(e){ list = list.slice(0, -1); }
+  }
+  renderHistory();
+}
+function renderHistory(){
+  const list = getHistory(), sel = $('hist');
+  sel.hidden = !list.length;
+  const when = d => new Date(d).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
+  sel.innerHTML = '<option value="">Past results…</option>'
+    + list.map(h=>`<option value="${esc(h.id)}">${esc(when(h.date))} · ${h.view==='resume'?'Resume':'LinkedIn'} · ${h.parts.length} section${h.parts.length>1?'s':''}</option>`).join('')
+    + (list.length ? '<option value="__clear">Clear past results</option>' : '');
+}
+function pickHistory(){
+  const v = $('hist').value; $('hist').value = '';
+  if(!v) return;
+  if(v === '__clear'){ if(confirm('Delete all saved past results from this browser?')){ store.set('history', []); renderHistory(); } return; }
+  const h = getHistory().find(x=>x.id===v); if(!h) return;
+  current = {...h, parts: h.parts.map(p=>({...p, busy:false, waiting:false}))};
+  show();
+  setStatus(`Showing a past ${h.view==='resume'?'resume':'LinkedIn'} result from ${new Date(h.date).toLocaleString()}`);
+}
+
+/* ---------------- upload and export ---------------- */
+async function uploadFile(f){
+  if(!f) return;
+  const note = $('upNote'); note.hidden = false; note.className = 'hint'; note.textContent = `Reading ${f.name}…`;
+  try{
+    let text;
+    if(/\.(txt|md|markdown)$/i.test(f.name)) text = await f.text();
+    else{
+      if(f.size > 10e6) throw new Error('That file is over 10 MB.');
+      const b64 = await new Promise((ok, bad)=>{ const r = new FileReader(); r.onload = ()=>ok(String(r.result).split(',')[1] || ''); r.onerror = ()=>bad(r.error); r.readAsDataURL(f); });
+      const r = await fetch('/api/extract', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:f.name, data:b64})});
+      const j = await r.json(); if(!r.ok) throw new Error(j.error);
+      text = j.text;
+    }
+    if(!text.trim()) throw new Error('No text found in that file. If it is a scanned PDF, type or paste the text instead.');
+    $('f-source').value = text.trim(); saveForm();
+    note.textContent = `Loaded ${f.name}. Check the text below: layouts with columns or tables may need tidying.`;
+  }catch(e){ note.textContent = e.message || String(e); note.className = 'hint err'; }
+  $('upFile').value = '';
+}
+function fileBase(){ return ((current?.view || view)==='resume' ? 'resume' : 'linkedin') + '-optimized'; }
+function saveBlob(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+async function downloadDocx(btn){
+  const old = btn.textContent; btn.textContent = 'Preparing…'; btn.disabled = true;
+  try{
+    const title = (current.view==='resume' ? 'Resume' : 'LinkedIn profile') + ': optimized';
+    const r = await fetch('/api/export/docx', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({title, parts: current.parts.filter(p=>p.text).map(p=>({title:p.title, text:p.text}))})});
+    if(!r.ok){ let e; try{ e = (await r.json()).error; }catch(x){ e = 'HTTP '+r.status; } throw new Error(e); }
+    saveBlob(await r.blob(), fileBase() + '.docx');
+  }catch(e){ setStatus('Could not make the Word file: ' + (e.message || e), true); }
+  btn.textContent = old; btn.disabled = false;
+}
+function toggleCompare(){
+  const on = $('v-run').classList.toggle('cmp');
+  $('cmpBtn').textContent = on ? 'Back to the form' : 'Compare with original';
+}
+
+function startRun(e){
+  e.preventDefault(); saveForm();
+  if(!validate()) return;
+  if(!cur().model){ setStatus('Choose a provider and model first.', true); setView('settings'); return; }
+  const items = selected().map(p=>({title:p.title, prompt:compose(p)}));
+  if(!$('review').checked) return runItems(items);
+  $('dlgBody').innerHTML = items.map((x,i)=>`<label for="rv${i}">${esc(x.title)}</label><textarea class="code" id="rv${i}" style="min-height:260px"></textarea>`).join('');
+  items.forEach((x,i)=>$('rv'+i).value = x.prompt);
+  $('dlg')._items = items; $('dlg').showModal();
+}
+
+/* ---------------- prompt editor ---------------- */
+const clone = o => JSON.parse(JSON.stringify(o));
+const dirty = () => JSON.stringify(draft) !== JSON.stringify(PROMPTS);
+function defFor(modeKey, id){ return (DEFAULTS.modes[modeKey]?.prompts||[]).find(p=>p.id===id); }
+function renderEditor(){
+  if(!draft) draft = clone(PROMPTS);
+  const mk = $('ed-mode').value, ed = $('editor');
+  $('custBadge').textContent = customized ? 'Customized (prompts.user.json)' : 'Using defaults';
+  $('custBadge').className = 'badge' + (customized ? ' mod' : '');
+  if(mk==='_general'){
+    ed.innerHTML = `<div class="pcard"><div class="head"><b>System prompt</b><button class="btn sm ghost" data-reset-g="system" type="button">Reset</button></div>
+      <p class="hint">Sent as the system message with every request.</p><textarea class="code" data-g="system"></textarea></div>
+      <div class="pcard"><div class="head"><b>Rules added to every prompt</b><button class="btn sm ghost" data-reset-g="rules" type="button">Reset</button></div>
+      <p class="hint">Appended after each task. Good place for "don't invent numbers" style guardrails.</p><textarea class="code" data-g="rules"></textarea></div>`;
+    ed.querySelector('[data-g=system]').value = draft.system||'';
+    ed.querySelector('[data-g=rules]').value = draft.rules||'';
+    return;
+  }
+  const m = draft.modes[mk];
+  ed.innerHTML = `<div class="pcard"><div class="head"><b>Context template</b><button class="btn sm ghost" data-reset-ctx type="button">Reset</button></div>
+    <p class="hint">Placed before every task in this set. Placeholders: ${['role','years','industry','strengths','proof','tone','jd','source'].map(x=>`<span class="ph">{{${x}}}</span>`).join(' ')}</p>
+    <textarea class="code" data-ctx style="min-height:180px"></textarea></div>`
+  + m.prompts.map((p,i)=>{
+      const d = defFor(mk, p.id), mod = !d || d.title!==p.title || d.description!==p.description || d.text!==p.text;
+      return `<div class="pcard" data-i="${i}">
+      <div class="head"><b>${i+1}. ${esc(p.title||'Untitled')}</b>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <span class="badge${mod?' mod':''}">${!d?'Custom':mod?'Edited':'Default'}</span>
+          <button class="btn sm ghost" data-act="up" type="button" ${i?'':'disabled'}>Up</button>
+          <button class="btn sm ghost" data-act="down" type="button" ${i<m.prompts.length-1?'':'disabled'}>Down</button>
+          ${d&&mod?'<button class="btn sm ghost" data-act="reset" type="button">Reset</button>':''}
+          <button class="btn sm danger" data-act="del" type="button">Delete</button>
+        </span></div>
+      <div class="row"><div><label>Title</label><input data-k="title"></div><div><label>Short description</label><input data-k="description"></div></div>
+      <label>Prompt text <small>(placeholders work here too)</small></label><textarea class="code" data-k="text" style="min-height:200px"></textarea></div>`;
+    }).join('')
+  + `<div class="actions"><button class="btn" id="addP" type="button">Add a new prompt</button></div>`;
+  ed.querySelector('[data-ctx]').value = m.contextTemplate||'';
+  m.prompts.forEach((p,i)=>{ const c = ed.querySelector(`[data-i="${i}"]`); ['title','description','text'].forEach(k=>c.querySelector(`[data-k=${k}]`).value = p[k]||''); });
+  pStatus();
+}
+function pStatus(msg, bad){ $('pStatus').textContent = msg || (dirty() ? 'Unsaved changes' : 'All changes saved'); $('pStatus').className = 'status' + (bad?' err':''); }
+function editorInput(e){
+  const mk = $('ed-mode').value, t = e.target;
+  if(t.dataset.g){ draft[t.dataset.g] = t.value; return pStatus(); }
+  if(t.hasAttribute('data-ctx')){ draft.modes[mk].contextTemplate = t.value; return pStatus(); }
+  const card = t.closest('[data-i]'); if(!card || !t.dataset.k) return;
+  draft.modes[mk].prompts[+card.dataset.i][t.dataset.k] = t.value;
+  if(t.dataset.k==='title') card.querySelector('.head b').textContent = `${+card.dataset.i+1}. ${t.value||'Untitled'}`;
+  pStatus();
+}
+function editorClick(e){
+  const mk = $('ed-mode').value, b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.resetG){ draft[b.dataset.resetG] = DEFAULTS[b.dataset.resetG]; return renderEditor(); }
+  if(b.hasAttribute('data-reset-ctx')){ draft.modes[mk].contextTemplate = DEFAULTS.modes[mk].contextTemplate; return renderEditor(); }
+  if(b.id==='addP'){ draft.modes[mk].prompts.push({id:'custom-'+Date.now().toString(36), title:'New prompt', description:'', text:'Act as ...\n\nUsing MY CONTEXT, ...'}); renderEditor(); return; }
+  const card = b.closest('[data-i]'); if(!card) return;
+  const arr = draft.modes[mk].prompts, i = +card.dataset.i;
+  if(b.dataset.act==='up'){ [arr[i-1],arr[i]] = [arr[i],arr[i-1]]; }
+  if(b.dataset.act==='down'){ [arr[i+1],arr[i]] = [arr[i],arr[i+1]]; }
+  if(b.dataset.act==='reset'){ arr[i] = clone(defFor(mk, arr[i].id)); }
+  if(b.dataset.act==='del'){
+    if(b.dataset.confirm!=='1'){ b.dataset.confirm='1'; b.textContent='Click again to delete'; return; }
+    arr.splice(i,1);
+  }
+  renderEditor();
+}
+async function savePrompts(){
+  const r = await fetch('/api/prompts', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(draft)});
+  if(!r.ok) return pStatus('Could not save', true);
+  PROMPTS = clone(draft); customized = true;
+  Object.keys(picked).forEach(k=>{ if(PROMPTS.modes[k]) picked[k] = picked[k].filter(id=>PROMPTS.modes[k].prompts.some(p=>p.id===id)); });
+  store.set('picked', picked); renderEditor(); pStatus('Saved');
+}
+async function resetAll(){
+  const b = $('resetAll');
+  if(b.dataset.confirm!=='1'){ b.dataset.confirm='1'; b.textContent='Click again to confirm reset'; setTimeout(()=>{ b.dataset.confirm=''; b.textContent='Reset everything to defaults'; }, 4000); return; }
+  await fetch('/api/prompts', {method:'DELETE'});
+  PROMPTS = clone(DEFAULTS); draft = clone(DEFAULTS); customized = false;
+  b.dataset.confirm=''; b.textContent='Reset everything to defaults'; renderEditor(); pStatus('Reset to defaults');
+}
+
+/* ---------------- settings ---------------- */
+function prov(){ return PROVIDERS.find(p=>p.id===settings.provider) || PROVIDERS[0]; }
+function cur(){ const s = settings.perProvider[settings.provider] ||= {}; return s; }
+/* With "Remember API keys" off, keys live in sessionStorage (gone when the tab closes), never in localStorage. */
+const KEYS = 'opt.keys';
+function loadSessionKeys(){
+  if(settings.rememberKeys !== false) return;
+  try{ const k = JSON.parse(sessionStorage.getItem(KEYS) || '{}'); for(const id in k) (settings.perProvider[id] ||= {}).key = k[id]; }catch(e){}
+}
+function saveSettings(){
+  if(settings.rememberKeys === false){
+    const copy = JSON.parse(JSON.stringify(settings)), keys = {};
+    for(const id in copy.perProvider){ if(copy.perProvider[id].key) keys[id] = copy.perProvider[id].key; delete copy.perProvider[id].key; }
+    try{ sessionStorage.setItem(KEYS, JSON.stringify(keys)); }catch(e){}
+    store.set('settings', copy);
+  }else{
+    try{ sessionStorage.removeItem(KEYS); }catch(e){}
+    store.set('settings', settings);
+  }
+  updatePill();
+}
+function updatePill(){ const p = prov(), s = cur(); $('pill').textContent = p ? `Model: ${p.name.split(' (')[0]}${s.model?' · '+s.model:' · choose a model'}` : 'Model: not set'; }
+function renderSettings(){
+  $('s-provider').innerHTML = PROVIDERS.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  $('s-provider').value = settings.provider;
+  const p = prov(), s = cur();
+  $('keyWrap').hidden = !p.key && p.id!=='custom';
+  $('envNote').textContent = p.envKeySet ? `(found in ${p.env}; leave blank to use it)` : p.env ? `(or set ${p.env} before starting the app)` : '(optional)';
+  $('s-key').value = s.key||'';
+  $('s-base').value = s.base||''; $('s-base').placeholder = p.base || 'http://localhost:8000/v1';
+  $('s-model').value = s.model||'';
+  $('s-temp').value = settings.temperature ?? ''; $('s-max').value = settings.maxTokens || 4096;
+  $('s-par').value = settings.parallel || 3; $('s-remember').checked = settings.rememberKeys !== false;
+  $('modelList').innerHTML = (s.models||[]).map(m=>`<option value="${esc(m)}">`).join('');
+  $('modelNote').textContent = p.id==='ollama' ? 'Install Ollama, run "ollama pull <model>", then Load models.' :
+    p.id==='lmstudio' ? 'Start the LM Studio local server, then Load models.' :
+    'Add your key, then press Load models to pick from what your account can use.';
+  $('sStatus').textContent = '';
+}
+function settingsInput(){
+  const s = cur();
+  s.key = $('s-key').value.trim(); s.base = $('s-base').value.trim(); s.model = $('s-model').value.trim();
+  settings.temperature = $('s-temp').value; settings.maxTokens = +$('s-max').value || 4096;
+  settings.parallel = Math.max(1, Math.min(4, Math.round(+$('s-par').value) || 3));
+  settings.rememberKeys = $('s-remember').checked;
+  saveSettings();
+}
+async function loadModels(){
+  settingsInput(); $('sStatus').textContent = 'Loading models…'; $('sStatus').className='status';
+  try{
+    const s = cur();
+    const r = await fetch('/api/models', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({provider:settings.provider, apiKey:s.key, baseUrl:s.base})});
+    const j = await r.json(); if(!r.ok) throw new Error(j.error);
+    s.models = j.models; saveSettings();
+    $('modelList').innerHTML = j.models.map(m=>`<option value="${esc(m)}">`).join('');
+    $('sStatus').textContent = `${j.models.length} models found. Click the Model box to choose one.`; $('sStatus').className='status okc';
+  }catch(e){ $('sStatus').textContent = e.message; $('sStatus').className='status err'; }
+}
+async function testConn(){
+  settingsInput();
+  if(!cur().model){ $('sStatus').textContent='Choose a model first.'; $('sStatus').className='status err'; return; }
+  $('sStatus').textContent = 'Testing…'; $('sStatus').className='status';
+  try{ const t = await callLLM('Reply with exactly: Connection OK', ()=>{}); $('sStatus').textContent = 'Works. Reply: ' + t.trim().slice(0,80); $('sStatus').className='status okc'; }
+  catch(e){ $('sStatus').textContent = e.message; $('sStatus').className='status err'; }
+}
+
+/* ---------------- helpers ---------------- */
+async function copyText(t, btn){
+  const old = btn.textContent;
+  try{ await navigator.clipboard.writeText(t); btn.textContent='Copied'; }
+  catch(e){ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); btn.textContent='Copied'; }
+  setTimeout(()=>btn.textContent=old, 1500);
+}
+
+/* ---------------- boot ---------------- */
+async function boot(){
+  try{
+    const [pv, pr] = await Promise.all([fetch('/api/providers').then(r=>r.json()), fetch('/api/prompts').then(r=>r.json())]);
+    PROVIDERS = pv; PROMPTS = pr.current; DEFAULTS = pr.defaults; customized = pr.customized;
+  }catch(e){
+    document.querySelector('main').innerHTML = '<div class="panel"><h2>The local server is not running</h2><p>Open this app by running <b>start.bat</b> (Windows) or <b>start.sh</b> (Mac/Linux), or <code>python server.py</code>, instead of opening index.html directly.</p></div>';
+    return;
+  }
+  FIELDS.forEach(f=>{ if(form[f]) $('f-'+f).value = form[f]; });
+  $('chain').checked = !!store.get('chain', false);
+  if(!PROVIDERS.some(p=>p.id===settings.provider)) settings.provider = PROVIDERS[0].id;
+  loadSessionKeys();
+  updatePill(); renderHistory();
+
+  document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>setView(t.dataset.view)));
+  $('pill').addEventListener('click',()=>setView('settings'));
+  $('toPrompts').addEventListener('click',e=>{ e.preventDefault(); $('ed-mode').value = view==='resume'?'resume':'linkedin'; setView('prompts'); });
+  $('form').addEventListener('input', saveForm);
+  $('form').addEventListener('submit', startRun);
+  $('chips').addEventListener('change', e=>{ const v=e.target.value, a=picked[view]; e.target.checked ? (a.includes(v)||a.push(v)) : a.splice(a.indexOf(v),1); saveForm(); });
+  $('stop').addEventListener('click', ()=>ctrl&&ctrl.abort());
+  $('copyOut').addEventListener('click', e=>copyText(lastMd, e.currentTarget));
+  $('dlOut').addEventListener('click', ()=>saveBlob(new Blob([lastMd],{type:'text/markdown'}), fileBase()+'.md'));
+  $('dlDocx').addEventListener('click', e=>downloadDocx(e.currentTarget));
+  $('dlPdf').addEventListener('click', ()=>window.print());
+  $('cmpBtn').addEventListener('click', toggleCompare);
+  $('hist').addEventListener('change', pickHistory);
+  $('upBtn').addEventListener('click', ()=>$('upFile').click());
+  $('upFile').addEventListener('change', e=>uploadFile(e.target.files[0]));
+  $('out').addEventListener('click', e=>{ const b=e.target.closest('[data-copy]'); if(b && current) copyText(current.parts[+b.dataset.copy].text, b); });
+  $('copyPrompt').addEventListener('click', e=>{ saveForm(); if(!validate()) return; copyText(selected().map(p=>(PROMPTS.system?PROMPTS.system+'\n\n':'')+compose(p)).join('\n\n==========\n\n'), e.currentTarget); });
+  $('dlgSend').addEventListener('click', ()=>{ const items=$('dlg')._items.map((x,i)=>({title:x.title, prompt:$('rv'+i).value})); $('dlg').close(); runItems(items); });
+  ['dlgX','dlgCancel'].forEach(id=>$(id).addEventListener('click',()=>$('dlg').close()));
+
+  $('ed-mode').addEventListener('change', renderEditor);
+  $('editor').addEventListener('input', editorInput);
+  $('editor').addEventListener('click', editorClick);
+  $('saveP').addEventListener('click', savePrompts);
+  $('discardP').addEventListener('click', ()=>{ draft = clone(PROMPTS); renderEditor(); });
+  $('resetAll').addEventListener('click', resetAll);
+  window.addEventListener('beforeunload', e=>{ if(draft && dirty()){ e.preventDefault(); e.returnValue=''; } });
+
+  $('s-provider').addEventListener('change', e=>{ settings.provider = e.target.value; saveSettings(); renderSettings(); });
+  ['s-key','s-base','s-model','s-temp','s-max','s-par'].forEach(id=>$(id).addEventListener('input', settingsInput));
+  $('s-remember').addEventListener('change', settingsInput);
+  $('showKey').addEventListener('click', e=>{ const k=$('s-key'); k.type = k.type==='password'?'text':'password'; e.currentTarget.textContent = k.type==='password'?'Show':'Hide'; });
+  $('loadModels').addEventListener('click', loadModels);
+  $('testBtn').addEventListener('click', testConn);
+
+  setView(['linkedin','resume','prompts','settings'].includes(view) ? view : 'linkedin');
+}
+boot();
+}
+</script>
+</body>
+</html>
