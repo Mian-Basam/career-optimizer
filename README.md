@@ -2,17 +2,22 @@
 
 By **Mian Basam Ahmad**
 
-A small app that runs on your own computer and uses the AI model of your choice to improve your LinkedIn profile or resume.
+Improve your LinkedIn profile or resume with the AI model of your choice.
+
+### ▶ [Use it online](https://mian-basam.github.io/career-optimizer/): nothing to install
+
+Or download it and run it on your own computer (see [Quick start](#quick-start)).
 
 - **14 ready-made prompts:** 7 for LinkedIn and 7 for resumes, written to avoid made-up numbers and achievements
 - **Works with any AI provider:** OpenAI, Anthropic, Gemini, OpenRouter and others, or free offline models with Ollama or LM Studio
 - **Every prompt can be edited:** change, add, reorder or reset them in the app
-- **Nothing to install** apart from Python. Your text goes only to the provider you pick.
+- **Private:** your text and API key go only to the provider you pick. There's no account and no server in between
 
 ---
 
 ## Contents
 
+- [Two ways to use it](#two-ways-to-use-it)
 - [Quick start](#quick-start)
 - [Choose an AI provider](#choose-an-ai-provider)
 - [Optimize your profile or resume](#optimize-your-profile-or-resume)
@@ -26,9 +31,26 @@ A small app that runs on your own computer and uses the AI model of your choice 
 
 ---
 
+## Two ways to use it
+
+| | Website | On your computer |
+|---|---|---|
+| How to start | Open [mian-basam.github.io/career-optimizer/](https://mian-basam.github.io/career-optimizer/) | Download, then run `start.sh` or `start.bat` |
+| Needs | A modern browser (Chrome, Edge, Firefox or Safari) | Python 3.8 or newer |
+| Where your text goes | Straight from your browser to the provider you pick | From your computer to the provider you pick |
+| Saved prompts | In your browser | In `prompts.user.json` next to the app |
+| Ollama / LM Studio | Works, after allowing the website (see [Troubleshooting](#troubleshooting)) | Works with no extra setup |
+| Fully offline | No | Yes, with Ollama or LM Studio |
+
+Both versions have the same features. The website is the same `index.html`: when it's opened without `server.py`, it does the server's work in the browser.
+
+---
+
 ## Quick start
 
-You need **Python 3.8 or newer**. Check with `python3 --version`. If you don't have it, get it from [python.org](https://www.python.org/downloads/). On Windows, tick **Add Python to PATH** when you install it.
+**Online:** open **[mian-basam.github.io/career-optimizer/](https://mian-basam.github.io/career-optimizer/)** and go to [Choose an AI provider](#choose-an-ai-provider).
+
+**On your computer:** you need **Python 3.8 or newer**. Check with `python3 --version`. If you don't have it, get it from [python.org](https://www.python.org/downloads/). On Windows, tick **Add Python to PATH** when you install it.
 
 | System | How to start |
 |---|---|
@@ -180,10 +202,11 @@ Your edits are saved in `prompts.user.json`. The original `prompts.json` is neve
 
 ## Privacy
 
-- The app accepts connections only from your own computer. Other devices on your network can't reach it.
+- **Website:** there is no server in between. The page is plain files on GitHub Pages, and your browser talks straight to the provider you pick.
+- **On your computer:** the app accepts connections only from your own computer. Other devices on your network can't reach it.
 - Your profile, resume and API keys go only to the provider you choose. With **Ollama** or **LM Studio**, nothing leaves your computer.
 - API keys are kept in your browser's storage, or only until the tab closes if you turn off **Remember API keys on this computer**.
-- Your context, past results and settings are stored in this browser only. Clear them with **Past results → Clear past results**, or by clearing the site data in your browser.
+- Your context, past results, settings and edited prompts (on the website) are stored in this browser only. Clear them with **Past results → Clear past results**, or by clearing the site data in your browser.
 
 ---
 
@@ -196,10 +219,12 @@ Your edits are saved in `prompts.user.json`. The original `prompts.json` is neve
 | `Address already in use` / all ports in use | Close the other program, or use `--port` with a different number |
 | "Add your … API key" | Paste a key in **Model and API keys**, or set the environment variable before starting |
 | "Could not reach http://localhost:11434" | Ollama isn't running. Start it, then press **Load models** |
+| Ollama doesn't work **on the website** | Ollama must allow the website. Quit Ollama, then start it with `OLLAMA_ORIGINS=https://mian-basam.github.io ollama serve` (Mac/Linux), or set `OLLAMA_ORIGINS` in your Windows environment variables and restart Ollama. Use Chrome, Edge or Firefox, because Safari blocks this |
+| LM Studio doesn't work **on the website** | In LM Studio's server settings, turn on **Enable CORS** |
 | "model not found" | Press **Load models** and pick a model from the list |
 | A section ends with **[Cut off: …]** | Raise **Max output tokens** and run that prompt again |
 | A rate-limit error | Set **Prompts to run at once** to 1 |
-| A PDF won't upload | Run `python3 -m pip install pypdf` and restart the app. Scanned PDFs have no text to read, so paste the text instead |
+| A PDF won't upload | The PDF reader loads from the internet the first time. Offline with the local app, run `python3 -m pip install pypdf` and restart. Scanned PDFs have no text to read, so paste the text instead |
 | A `.doc` file won't upload | Open it in Word and save it as `.docx` |
 | `python3` / `python` not found | Install Python 3 from [python.org](https://www.python.org/downloads/) |
 
@@ -218,9 +243,16 @@ start.sh/.bat       launchers
 tests/              automated tests
 ```
 
-**How it works.** `server.py` serves `index.html` and passes requests to the chosen provider. OpenAI-compatible providers use `/chat/completions`, and Anthropic uses `/messages`. Replies are streamed back to the browser as plain text. The server also reads uploaded files and builds Word downloads.
+**How it works.** At start-up, `index.html` checks for `server.py` by requesting `/api/providers`.
 
-**API**
+- **Server found (local app):** AI requests go through `server.py`, prompts are saved to `prompts.user.json`, and PDF reading can fall back to `pypdf` when offline.
+- **No server (website):** the page calls the provider's API directly with `fetch`. It sends Anthropic's `anthropic-dangerous-direct-browser-access` header, loads the default prompts from `prompts.json`, and saves edits to `localStorage`.
+
+In both modes, the browser reads Word files and builds Word downloads itself, using a small built-in ZIP reader and writer, and reads PDFs with [pdf.js](https://mozilla.github.io/pdf.js/) loaded from jsDelivr. OpenAI-compatible providers use `/chat/completions`, and Anthropic uses `/messages`. Replies are streamed.
+
+**Publishing.** GitHub Pages serves the `main` branch from the repository root. Any push to `main` updates the website within a minute or two.
+
+**Local server API** (used by the local app only)
 
 | Method | Path | Purpose |
 |---|---|---|

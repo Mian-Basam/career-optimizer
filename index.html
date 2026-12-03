@@ -106,7 +106,7 @@ dialog .df{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:1
   <div class="top">
     <div>
       <h1>LinkedIn and Resume Optimizer</h1>
-      <p>Runs on your computer. Pick any LLM, edit any prompt.</p>
+      <p id="tagline">Runs on your computer. Pick any LLM, edit any prompt.</p>
     </div>
     <button class="modelpill" id="pill" type="button">Model: not set</button>
   </div>
@@ -181,7 +181,7 @@ dialog .df{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:1
   <section id="v-prompts" hidden>
     <div class="panel">
       <h2>Edit prompts</h2>
-      <p class="hint">Changes are saved to <span class="ph">prompts.user.json</span> next to the app. The originals in <span class="ph">prompts.json</span> are never changed, so you can always reset.</p>
+      <p class="hint" id="edHint">Changes are saved to <span class="ph">prompts.user.json</span> next to the app. The originals in <span class="ph">prompts.json</span> are never changed, so you can always reset.</p>
       <div class="row">
         <div><label for="ed-mode">Prompt set</label>
           <select id="ed-mode"><option value="linkedin">LinkedIn profile</option><option value="resume">Resume</option><option value="_general">General (system prompt and rules)</option></select></div>
@@ -201,7 +201,7 @@ dialog .df{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:1
   <section id="v-settings" hidden>
     <div class="panel" style="max-width:760px">
       <h2>Model and API keys</h2>
-      <p class="hint">Keys are stored in this browser only and sent straight to the provider through the local server. Nothing goes anywhere else.</p>
+      <p class="hint" id="sHint">Keys are stored in this browser only and sent straight to the provider through the local server. Nothing goes anywhere else.</p>
       <label for="s-provider">Provider</label>
       <select id="s-provider"></select>
       <div id="keyWrap">
@@ -349,9 +349,10 @@ function queueShow(){ if(!raf) raf = requestAnimationFrame(()=>{ raf = 0; show()
 
 async function callLLM(prompt, onText, signal){
   const s = cur();
-  const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, signal,
-    body: JSON.stringify({provider:settings.provider, apiKey:s.key||'', baseUrl:s.base||'', model:s.model||'',
-      temperature:settings.temperature ?? '', maxTokens:settings.maxTokens||4096, system:PROMPTS.system||'', prompt})});
+  const body = {provider:settings.provider, apiKey:s.key||'', baseUrl:s.base||'', model:s.model||'',
+    temperature:settings.temperature ?? '', maxTokens:settings.maxTokens||4096, system:PROMPTS.system||'', prompt};
+  if(!LOCAL) return browserChat(body, onText, signal);
+  const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, signal, body: JSON.stringify(body)});
   if(!res.ok){
     let j = {}; try{ j = await res.json(); }catch(x){}
     const err = new Error(j.error || 'HTTP '+res.status);
@@ -443,14 +444,22 @@ async function uploadFile(f){
   const note = $('upNote'); note.hidden = false; note.className = 'hint'; note.textContent = `Reading ${f.name}…`;
   try{
     let text;
+    if(f.size > 10e6) throw new Error('That file is over 10 MB.');
     if(/\.(txt|md|markdown)$/i.test(f.name)) text = await f.text();
-    else{
-      if(f.size > 10e6) throw new Error('That file is over 10 MB.');
-      const b64 = await new Promise((ok, bad)=>{ const r = new FileReader(); r.onload = ()=>ok(String(r.result).split(',')[1] || ''); r.onerror = ()=>bad(r.error); r.readAsDataURL(f); });
-      const r = await fetch('/api/extract', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:f.name, data:b64})});
-      const j = await r.json(); if(!r.ok) throw new Error(j.error);
-      text = j.text;
+    else if(/\.docx$/i.test(f.name)) text = await docxToText(await f.arrayBuffer());
+    else if(/\.pdf$/i.test(f.name)){
+      try{ text = await pdfToText(await f.arrayBuffer()); }
+      catch(e){
+        if(!LOCAL) throw e;
+        // Offline with the local app: let server.py try (it uses pypdf if installed).
+        const b64 = await new Promise((ok, bad)=>{ const r = new FileReader(); r.onload = ()=>ok(String(r.result).split(',')[1] || ''); r.onerror = ()=>bad(r.error); r.readAsDataURL(f); });
+        const r = await fetch('/api/extract', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:f.name, data:b64})});
+        const j = await r.json(); if(!r.ok) throw new Error(j.error);
+        text = j.text;
+      }
     }
+    else if(/\.doc$/i.test(f.name)) throw new Error("Old .doc files can't be read. Open it in Word and save it as .docx.");
+    else throw new Error('Upload a .docx, .pdf or .txt file.');
     if(!text.trim()) throw new Error('No text found in that file. If it is a scanned PDF, type or paste the text instead.');
     $('f-source').value = text.trim(); saveForm();
     note.textContent = `Loaded ${f.name}. Check the text below: layouts with columns or tables may need tidying.`;
@@ -466,10 +475,7 @@ async function downloadDocx(btn){
   const old = btn.textContent; btn.textContent = 'Preparing…'; btn.disabled = true;
   try{
     const title = (current.view==='resume' ? 'Resume' : 'LinkedIn profile') + ': optimized';
-    const r = await fetch('/api/export/docx', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({title, parts: current.parts.filter(p=>p.text).map(p=>({title:p.title, text:p.text}))})});
-    if(!r.ok){ let e; try{ e = (await r.json()).error; }catch(x){ e = 'HTTP '+r.status; } throw new Error(e); }
-    saveBlob(await r.blob(), fileBase() + '.docx');
+    saveBlob(buildDocx(title, current.parts.filter(p=>p.text).map(p=>({title:p.title, text:p.text}))), fileBase() + '.docx');
   }catch(e){ setStatus('Could not make the Word file: ' + (e.message || e), true); }
   btn.textContent = old; btn.disabled = false;
 }
@@ -496,7 +502,7 @@ function defFor(modeKey, id){ return (DEFAULTS.modes[modeKey]?.prompts||[]).find
 function renderEditor(){
   if(!draft) draft = clone(PROMPTS);
   const mk = $('ed-mode').value, ed = $('editor');
-  $('custBadge').textContent = customized ? 'Customized (prompts.user.json)' : 'Using defaults';
+  $('custBadge').textContent = customized ? (LOCAL ? 'Customized (prompts.user.json)' : 'Customized (saved in this browser)') : 'Using defaults';
   $('custBadge').className = 'badge' + (customized ? ' mod' : '');
   if(mk==='_general'){
     ed.innerHTML = `<div class="pcard"><div class="head"><b>System prompt</b><button class="btn sm ghost" data-reset-g="system" type="button">Reset</button></div>
@@ -557,8 +563,13 @@ function editorClick(e){
   renderEditor();
 }
 async function savePrompts(){
-  const r = await fetch('/api/prompts', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(draft)});
-  if(!r.ok) return pStatus('Could not save', true);
+  if(LOCAL){
+    const r = await fetch('/api/prompts', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(draft)});
+    if(!r.ok) return pStatus('Could not save', true);
+  }else{
+    try{ localStorage.setItem('opt.userPrompts', JSON.stringify(draft)); }
+    catch(e){ return pStatus('Could not save: this browser has no storage space left', true); }
+  }
   PROMPTS = clone(draft); customized = true;
   Object.keys(picked).forEach(k=>{ if(PROMPTS.modes[k]) picked[k] = picked[k].filter(id=>PROMPTS.modes[k].prompts.some(p=>p.id===id)); });
   store.set('picked', picked); renderEditor(); pStatus('Saved');
@@ -566,7 +577,8 @@ async function savePrompts(){
 async function resetAll(){
   const b = $('resetAll');
   if(b.dataset.confirm!=='1'){ b.dataset.confirm='1'; b.textContent='Click again to confirm reset'; setTimeout(()=>{ b.dataset.confirm=''; b.textContent='Reset everything to defaults'; }, 4000); return; }
-  await fetch('/api/prompts', {method:'DELETE'});
+  if(LOCAL) await fetch('/api/prompts', {method:'DELETE'});
+  else localStorage.removeItem('opt.userPrompts');
   PROMPTS = clone(DEFAULTS); draft = clone(DEFAULTS); customized = false;
   b.dataset.confirm=''; b.textContent='Reset everything to defaults'; renderEditor(); pStatus('Reset to defaults');
 }
@@ -598,15 +610,15 @@ function renderSettings(){
   $('s-provider').value = settings.provider;
   const p = prov(), s = cur();
   $('keyWrap').hidden = !p.key && p.id!=='custom';
-  $('envNote').textContent = p.envKeySet ? `(found in ${p.env}; leave blank to use it)` : p.env ? `(or set ${p.env} before starting the app)` : '(optional)';
+  $('envNote').textContent = !LOCAL ? '' : p.envKeySet ? `(found in ${p.env}; leave blank to use it)` : p.env ? `(or set ${p.env} before starting the app)` : '(optional)';
   $('s-key').value = s.key||'';
   $('s-base').value = s.base||''; $('s-base').placeholder = p.base || 'http://localhost:8000/v1';
   $('s-model').value = s.model||'';
   $('s-temp').value = settings.temperature ?? ''; $('s-max').value = settings.maxTokens || 4096;
   $('s-par').value = settings.parallel || 3; $('s-remember').checked = settings.rememberKeys !== false;
   $('modelList').innerHTML = (s.models||[]).map(m=>`<option value="${esc(m)}">`).join('');
-  $('modelNote').textContent = p.id==='ollama' ? 'Install Ollama, run "ollama pull <model>", then Load models.' :
-    p.id==='lmstudio' ? 'Start the LM Studio local server, then Load models.' :
+  $('modelNote').textContent = p.id==='ollama' ? 'Install Ollama, run "ollama pull <model>", then Load models.' + (LOCAL ? '' : ` On this website, Ollama must allow it: start Ollama with OLLAMA_ORIGINS=${location.origin} set. Works in Chrome, Edge and Firefox.`) :
+    p.id==='lmstudio' ? 'Start the LM Studio local server, then Load models.' + (LOCAL ? '' : ' On this website, also turn on "Enable CORS" in the LM Studio server settings.') :
     'Add your key, then press Load models to pick from what your account can use.';
   $('sStatus').textContent = '';
 }
@@ -621,12 +633,16 @@ function settingsInput(){
 async function loadModels(){
   settingsInput(); $('sStatus').textContent = 'Loading models…'; $('sStatus').className='status';
   try{
-    const s = cur();
-    const r = await fetch('/api/models', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({provider:settings.provider, apiKey:s.key, baseUrl:s.base})});
-    const j = await r.json(); if(!r.ok) throw new Error(j.error);
-    s.models = j.models; saveSettings();
-    $('modelList').innerHTML = j.models.map(m=>`<option value="${esc(m)}">`).join('');
-    $('sStatus').textContent = `${j.models.length} models found. Click the Model box to choose one.`; $('sStatus').className='status okc';
+    const s = cur(), req = {provider:settings.provider, apiKey:s.key, baseUrl:s.base};
+    let models;
+    if(LOCAL){
+      const r = await fetch('/api/models', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(req)});
+      const j = await r.json(); if(!r.ok) throw new Error(j.error);
+      models = j.models;
+    }else models = await browserModels(req);
+    s.models = models; saveSettings();
+    $('modelList').innerHTML = models.map(m=>`<option value="${esc(m)}">`).join('');
+    $('sStatus').textContent = `${models.length} models found. Click the Model box to choose one.`; $('sStatus').className='status okc';
   }catch(e){ $('sStatus').textContent = e.message; $('sStatus').className='status err'; }
 }
 async function testConn(){
@@ -645,15 +661,344 @@ async function copyText(t, btn){
   setTimeout(()=>btn.textContent=old, 1500);
 }
 
+/* ================================================================
+   WEBSITE MODE
+   When the page isn't served by server.py (for example on GitHub Pages),
+   everything the server does happens here in the browser instead.
+   ================================================================ */
+let LOCAL = false;   // true when server.py is serving the page
+const BROWSER_PROVIDERS = [
+  {id:'openai', name:'OpenAI', kind:'openai', base:'https://api.openai.com/v1', key:true},
+  {id:'anthropic', name:'Anthropic (Claude)', kind:'anthropic', base:'https://api.anthropic.com/v1', key:true},
+  {id:'gemini', name:'Google Gemini', kind:'openai', base:'https://generativelanguage.googleapis.com/v1beta/openai', key:true},
+  {id:'groq', name:'Groq', kind:'openai', base:'https://api.groq.com/openai/v1', key:true},
+  {id:'openrouter', name:'OpenRouter (hundreds of models)', kind:'openai', base:'https://openrouter.ai/api/v1', key:true},
+  {id:'mistral', name:'Mistral', kind:'openai', base:'https://api.mistral.ai/v1', key:true},
+  {id:'deepseek', name:'DeepSeek', kind:'openai', base:'https://api.deepseek.com', key:true},
+  {id:'xai', name:'xAI (Grok)', kind:'openai', base:'https://api.x.ai/v1', key:true},
+  {id:'together', name:'Together AI', kind:'openai', base:'https://api.together.xyz/v1', key:true},
+  {id:'perplexity', name:'Perplexity', kind:'openai', base:'https://api.perplexity.ai', key:true},
+  {id:'ollama', name:'Ollama (local, free)', kind:'openai', base:'http://localhost:11434/v1', key:false},
+  {id:'lmstudio', name:'LM Studio (local, free)', kind:'openai', base:'http://localhost:1234/v1', key:false},
+  {id:'custom', name:'Custom (any OpenAI-compatible URL)', kind:'openai', base:'', key:false},
+].map(p=>({...p, env:'', envKeySet:false}));
+const TRUNCATED = new Set(['length','max_tokens','MAX_TOKENS']);
+const FATAL_HTTP = new Set([401,402,403,404]);
+const fatalErr = msg => Object.assign(new Error(msg), {fatal:true});
+const cutNote = n => `\n\n**[Cut off: the reply reached the Max output tokens limit (${n}). Raise it in Model and API keys, then run this one again.]**`;
+
+function bResolve(body){
+  const p = BROWSER_PROVIDERS.find(x=>x.id===body.provider);
+  if(!p) throw fatalErr('Unknown provider');
+  const base = ((body.baseUrl||'').trim() || p.base).replace(/\/+$/,'');
+  if(!base) throw fatalErr('Enter a base URL for the custom provider');
+  const key = (body.apiKey||'').trim();
+  if(p.key && !key) throw fatalErr(`Add your ${p.name} API key in Model and API keys`);
+  return {p, base, key};
+}
+function bHeaders(p, key){
+  const h = {'Content-Type':'application/json'};
+  if(p.kind==='anthropic'){
+    h['x-api-key'] = key; h['anthropic-version'] = '2023-06-01';
+    h['anthropic-dangerous-direct-browser-access'] = 'true';   // Anthropic requires this for requests sent from a web page
+  }else if(key) h['Authorization'] = 'Bearer ' + key;
+  if(p.id==='openrouter'){ h['HTTP-Referer'] = location.origin; h['X-Title'] = 'LinkedIn and Resume Optimizer'; }
+  return h;
+}
+function reachHint(p){
+  if(p.id==='ollama') return `Make sure Ollama is running and allows this website: quit Ollama, then start it with OLLAMA_ORIGINS=${location.origin} set.`;
+  if(p.id==='lmstudio') return 'Make sure the LM Studio server is running with "Enable CORS" turned on.';
+  if(p.id==='custom') return 'The server must allow requests from this website (CORS).';
+  return 'Check your internet connection.';
+}
+async function errText(res){
+  try{
+    const j = await res.json(), e = j.error ?? j;
+    if(typeof e === 'object' && !Array.isArray(e)) return e.message || JSON.stringify(e).slice(0,500);
+    if(Array.isArray(e) && e.length) return String(e[0]).slice(0,500);
+    return String(e).slice(0,500);
+  }catch(x){ return 'HTTP ' + res.status; }
+}
+function parseEvent(p, ev){
+  if(ev.error) throw Object.assign(new Error(typeof ev.error==='object' ? ev.error.message : String(ev.error)), {provider:true});
+  if(p.kind==='anthropic'){
+    if(ev.type==='content_block_delta') return [ev.delta?.text || '', null];
+    if(ev.type==='message_delta') return ['', ev.delta?.stop_reason || null];
+    return ['', null];
+  }
+  const ch = (ev.choices && ev.choices[0]) || {};
+  let c = ch.delta?.content;
+  if(Array.isArray(c)) c = c.map(x=>x?.text || '').join('');
+  return [c || '', ch.finish_reason || null];
+}
+function parseFull(p, j){
+  if(p.kind==='anthropic') return [(j.content||[]).map(b=>b?.text||'').join(''), j.stop_reason];
+  const ch = (j.choices && j.choices[0]) || {};
+  return [ch.message?.content || '', ch.finish_reason];
+}
+async function browserModels(body){
+  const {p, base, key} = bResolve(body);
+  let res;
+  try{ res = await fetch(base + '/models', {headers: bHeaders(p, key)}); }
+  catch(e){ throw fatalErr(`Could not reach ${base}. ${reachHint(p)}`); }
+  if(!res.ok) throw Object.assign(new Error(await errText(res)), {fatal: FATAL_HTTP.has(res.status)});
+  const j = await res.json(), items = j.data || j.models || [];
+  const ids = items.map(m=>typeof m==='object' ? (m.id || m.name) : String(m)).filter(Boolean).map(id=>id.startsWith('models/') ? id.slice(7) : id);
+  return [...new Set(ids)].sort();
+}
+async function browserChat(body, onText, signal){
+  const {p, base, key} = bResolve(body);
+  if(!body.model) throw fatalErr('Choose a model in Model and API keys');
+  const maxTokens = +body.maxTokens || 4096;
+  let url, payload;
+  if(p.kind==='anthropic'){
+    url = base + '/messages';
+    payload = {model:body.model, max_tokens:maxTokens, stream:true, messages:[{role:'user', content:body.prompt}]};
+    if(body.system) payload.system = body.system;
+  }else{
+    url = base + '/chat/completions';
+    payload = {model:body.model, stream:true, messages:[...(body.system ? [{role:'system', content:body.system}] : []), {role:'user', content:body.prompt}]};
+    payload[p.id==='openai' ? 'max_completion_tokens' : 'max_tokens'] = maxTokens;   // OpenAI's newer models only accept the first
+  }
+  if(body.temperature !== '' && body.temperature != null) payload.temperature = parseFloat(body.temperature);
+  let res;
+  try{ res = await fetch(url, {method:'POST', headers:bHeaders(p, key), body:JSON.stringify(payload), signal}); }
+  catch(e){ if(signal?.aborted) throw e; throw fatalErr(`Could not reach ${base}. ${reachHint(p)}`); }
+  if(!res.ok) throw Object.assign(new Error(`${p.name}: ${await errText(res)}`), {fatal: FATAL_HTTP.has(res.status)});
+  let text = '', stop = null;
+  const emit = t => { text += t; onText(text); };
+  if(!(res.headers.get('content-type')||'').includes('event-stream')){
+    const [t, s] = parseFull(p, await res.json()); emit(t); stop = s;
+  }else{
+    const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '';
+    try{
+      read: for(;;){
+        const {done, value} = await rd.read(); if(done) break;
+        buf += dec.decode(value, {stream:true});
+        let i;
+        while((i = buf.indexOf('\n')) >= 0){
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if(!line.startsWith('data:')) continue;
+          const data = line.slice(5).trim();
+          if(data === '[DONE]'){ rd.cancel().catch(()=>{}); break read; }
+          let ev; try{ ev = JSON.parse(data); }catch(x){ continue; }
+          const [t, s] = parseEvent(p, ev);
+          if(t) emit(t);
+          if(s) stop = s;
+        }
+      }
+    }catch(e){
+      if(signal?.aborted) throw e;
+      emit(`\n\n[${e.provider ? 'Error from provider' : 'Stream interrupted'}: ${e.message}]`);
+      return text;
+    }
+  }
+  if(TRUNCATED.has(stop)) emit(cutNote(maxTokens));
+  return text;
+}
+
+/* ---- reading uploaded files in the browser ---- */
+async function unzip(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  let end = -1;
+  for(let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--){ if(dv.getUint32(i, true) === 0x06054b50){ end = i; break; } }
+  if(end < 0) throw new Error("That isn't a valid .docx file. Old .doc files need to be saved as .docx first.");
+  const count = dv.getUint16(end + 10, true), files = new Map();
+  let off = dv.getUint32(end + 16, true);
+  for(let k = 0; k < count; k++){
+    if(dv.getUint32(off, true) !== 0x02014b50) throw new Error('That .docx file looks damaged');
+    const nl = dv.getUint16(off + 28, true), xl = dv.getUint16(off + 30, true), cl = dv.getUint16(off + 32, true);
+    files.set(new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nl)),
+      {method: dv.getUint16(off + 10, true), csize: dv.getUint32(off + 20, true), usize: dv.getUint32(off + 24, true), at: dv.getUint32(off + 42, true)});
+    off += 46 + nl + xl + cl;
+  }
+  return {
+    names: [...files.keys()],
+    async read(name){
+      const f = files.get(name);
+      if(f.usize > 50e6) throw new Error('That document is too large to read');
+      const start = f.at + 30 + dv.getUint16(f.at + 26, true) + dv.getUint16(f.at + 28, true);
+      const data = u8.subarray(start, start + f.csize);
+      if(f.method === 0) return data;
+      if(f.method !== 8) throw new Error('That document uses compression this app can\'t read');
+      return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    }
+  };
+}
+const WNS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const isW = (el, n) => el.namespaceURI === WNS && el.localName === n;
+function wRunText(el, nested){
+  let out = '';
+  for(const c of el.children){
+    if(isW(c,'p')) nested.push(c);
+    else if(isW(c,'t')) out += c.textContent;
+    else if(isW(c,'tab')) out += '\t';
+    else if(isW(c,'br') || isW(c,'cr')) out += '\n';
+    else out += wRunText(c, nested);
+  }
+  return out;
+}
+function wParaLines(p){
+  const nested = []; let t = wRunText(p, nested).trim();
+  const ppr = [...p.children].find(c=>isW(c,'pPr'));
+  if(t && ppr && [...ppr.children].some(c=>isW(c,'numPr'))) t = '- ' + t;
+  const lines = [t]; nested.forEach(n=>lines.push(...wParaLines(n)));
+  return lines;
+}
+function wBlockLines(el){
+  const lines = [];
+  for(const c of el.children){
+    if(isW(c,'p')) lines.push(...wParaLines(c));
+    else if(isW(c,'tbl')){
+      for(const row of c.getElementsByTagNameNS(WNS, 'tr')){
+        const cells = [...row.children].filter(x=>isW(x,'tc')).map(cell=>wBlockLines(cell).filter(x=>x.trim()).join(' ')).filter(Boolean);
+        if(cells.length) lines.push(cells.join(' | '));
+      }
+      lines.push('');
+    }else lines.push(...wBlockLines(c));
+  }
+  return lines;
+}
+async function docxToText(buf){
+  const z = await unzip(buf);
+  if(!z.names.includes('word/document.xml')) throw new Error("That isn't a Word .docx file");
+  const xml = async name => {
+    const s = new TextDecoder().decode(await z.read(name));
+    if(s.includes('<!DOCTYPE') || s.includes('<!ENTITY')) throw new Error("That document uses a format this app can't read safely");
+    const doc = new DOMParser().parseFromString(s, 'application/xml');
+    if(doc.getElementsByTagName('parsererror').length) throw new Error('That .docx file looks damaged');
+    return doc.documentElement;
+  };
+  const lines = [];
+  for(const name of z.names.filter(n=>/^word\/header\d*\.xml$/.test(n)).sort())   // name and contact details often live in the page header
+    for(const l of wBlockLines(await xml(name))) if(l.trim() && !lines.includes(l)) lines.push(l);
+  if(lines.length) lines.push('');
+  lines.push(...wBlockLines(await xml('word/document.xml')));
+  return lines.map(l=>l.trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
+async function pdfToText(buf){
+  let pdfjs;
+  try{ pdfjs = await import(PDFJS + 'pdf.min.mjs'); }
+  catch(e){ throw new Error('Could not load the PDF reader (it needs an internet connection). Copy the text from the PDF and paste it instead.'); }
+  pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs';
+  const doc = await pdfjs.getDocument({data: new Uint8Array(buf)}).promise, pages = [];
+  for(let i = 1; i <= doc.numPages; i++){
+    const tc = await (await doc.getPage(i)).getTextContent();
+    pages.push(tc.items.map(it=>(it.str || '') + (it.hasEOL ? '\n' : '')).join('').trim());
+  }
+  return pages.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/* ---- building the Word download in the browser ---- */
+const CRC_TABLE = (()=>{ const t = new Uint32Array(256); for(let n = 0; n < 256; n++){ let c = n; for(let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8){ let c = 0xFFFFFFFF; for(let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files, type){
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for(const f of files){
+    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(12, 0x21, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
+    parts.push(lh, name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(14, 0x21, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+    central.push(ch, name);
+    off += 30 + name.length + data.length;
+  }
+  const size = central.reduce((a, c)=>a + c.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, end], {type});
+}
+const xmlEsc = s => s.replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const BAD_XML = /[\x00-\x08\x0b\x0c\x0e-\x1f]/g;
+function wRuns(text, bold, mono){
+  return text.replace(BAD_XML, '').split(/(\*\*[^*]+\*\*|`[^`]+`|(?<![*\w])\*[^*\s][^*]*?\*(?!\w))/).filter(Boolean).map(tok=>{
+    let b = bold, i = false, m = mono, t = tok;
+    if(tok.startsWith('**') && tok.endsWith('**') && tok.length > 4){ b = true; t = tok.slice(2, -2); }
+    else if(tok.startsWith('`') && tok.endsWith('`') && tok.length > 2){ m = true; t = tok.slice(1, -1); }
+    else if(tok.startsWith('*') && tok.endsWith('*') && tok.length > 2){ i = true; t = tok.slice(1, -1); }
+    const props = (b ? '<w:b/>' : '') + (i ? '<w:i/>' : '') + (m ? '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>' : '');
+    return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${xmlEsc(t)}</w:t></w:r>`;
+  }).join('');
+}
+function wP(text, {style, ind, bold, mono} = {}){
+  const ppr = style || ind ? `<w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${ind ? `<w:ind w:left="${ind}" w:hanging="300"/>` : ''}</w:pPr>` : '';
+  return `<w:p>${ppr}${wRuns(text, bold, mono)}</w:p>`;
+}
+function wTable(rows){
+  const width = Math.max(...rows.map(r=>r.length));
+  const border = ['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="999999"/>`).join('');
+  return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${border}</w:tblBorders></w:tblPr><w:tblGrid>${'<w:gridCol w:w="2000"/>'.repeat(width)}</w:tblGrid>`
+    + rows.map((r, ri)=>'<w:tr>' + [...r, ...Array(width - r.length).fill('')].map(c=>`<w:tc>${wP(c, {bold: ri === 0})}</w:tc>`).join('') + '</w:tr>').join('') + '</w:tbl>';
+}
+function markdownBody(src){
+  const out = [], tbl = []; let code = false, m;
+  const flush = ()=>{ if(tbl.length){ out.push(wTable(tbl), wP('')); tbl.length = 0; } };
+  for(const raw of src.split('\n')){
+    const line = raw.trimEnd();
+    if(/^\s*```/.test(line)){ flush(); code = !code; continue; }
+    if(code){ out.push(wP(line, {mono:true})); continue; }
+    if(/^\s*\|.*\|\s*$/.test(line)){ const cells = line.trim().slice(1, -1).split('|').map(c=>c.trim()); if(!cells.every(c=>/^:?-{2,}:?$/.test(c))) tbl.push(cells); continue; }
+    flush();
+    if(m = line.match(/^(#{1,6})\s+(.*)/)){ out.push(wP(m[2].replaceAll('**', ''), {style: m[1].length <= 2 ? 'Heading2' : 'Heading3'})); continue; }
+    if(m = line.match(/^(\s*)[-*•]\s+(.*)/)){ out.push(wP('•\t' + m[2], {ind: 360 + 360 * Math.min(Math.floor(m[1].length / 2), 3)})); continue; }
+    if(m = line.match(/^\s*(\d+)[.)]\s+(.*)/)){ out.push(wP(`${m[1]}.\t${m[2]}`, {ind: 360})); continue; }
+    if(/^\s*(-{3,}|\*{3,})\s*$/.test(line) || !line.trim()) continue;
+    out.push(wP(line));
+  }
+  flush();
+  return out.join('');
+}
+const DOCX_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="${WNS}">
+<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault>
+<w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="80"/></w:pPr><w:rPr><w:b/><w:sz w:val="40"/><w:color w:val="1240E0"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="360" w:after="120"/><w:pBdr><w:bottom w:val="single" w:sz="8" w:space="2" w:color="1240E0"/></w:pBdr><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="30"/><w:color w:val="1240E0"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="160" w:after="60"/><w:outlineLvl w:val="2"/></w:pPr><w:rPr><w:b/><w:sz w:val="23"/></w:rPr></w:style>
+</w:styles>`;
+function buildDocx(title, parts){
+  const body = wP(title, {style:'Title'}) + wP(new Date().toLocaleDateString('en-GB', {day:'2-digit', month:'long', year:'numeric'}))
+    + parts.map(p=>wP(p.title, {style:'Heading1'}) + markdownBody(p.text)).join('');
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  return zipStore([
+    {name:'[Content_Types].xml', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'},
+    {name:'_rels/.rels', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="word/document.xml"/></Relationships>`},
+    {name:'word/_rels/document.xml.rels', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/styles" Target="styles.xml"/></Relationships>`},
+    {name:'word/styles.xml', data:DOCX_STYLES},
+    {name:'word/document.xml', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${WNS}"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`},
+  ], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+}
+
 /* ---------------- boot ---------------- */
 async function boot(){
+  // Served by server.py? Then use it. Otherwise (GitHub Pages, any static host) run in website mode.
+  let pv = null, pr = null;
   try{
-    const [pv, pr] = await Promise.all([fetch('/api/providers').then(r=>r.json()), fetch('/api/prompts').then(r=>r.json())]);
-    PROVIDERS = pv; PROMPTS = pr.current; DEFAULTS = pr.defaults; customized = pr.customized;
-  }catch(e){
-    document.querySelector('main').innerHTML = '<div class="panel"><h2>The local server is not running</h2><p>Open this app by running <b>start.bat</b> (Windows) or <b>start.sh</b> (Mac/Linux), or <code>python server.py</code>, instead of opening index.html directly.</p></div>';
-    return;
+    const r = await fetch('/api/providers', {cache:'no-store'});
+    if(r.ok && (r.headers.get('content-type')||'').includes('json')){
+      pv = await r.json(); pr = await (await fetch('/api/prompts', {cache:'no-store'})).json(); LOCAL = true;
+    }
+  }catch(e){}
+  if(!LOCAL){
+    try{
+      const d = await (await fetch('prompts.json', {cache:'no-cache'})).json();
+      let user = null; try{ user = JSON.parse(localStorage.getItem('opt.userPrompts')); }catch(e){}
+      pv = BROWSER_PROVIDERS; pr = {current: user || d, defaults: d, customized: !!user};
+    }catch(e){
+      document.querySelector('main').innerHTML = '<div class="panel"><h2>The app could not start</h2><p>Open it from the website, or run <b>start.bat</b> (Windows) or <b>start.sh</b> (Mac/Linux), instead of opening index.html directly from your files.</p></div>';
+      return;
+    }
+    if(!localStorage.getItem('opt.settings')) settings.provider = 'openai';   // Ollama needs extra setup on a website
+    $('tagline').textContent = 'Runs in your browser. Pick any LLM, edit any prompt.';
+    $('sHint').textContent = 'Keys are stored in this browser only and sent straight from your browser to the provider you pick. Nothing goes anywhere else.';
+    $('edHint').textContent = 'Changes are saved in this browser. The original prompts are never changed, so you can always reset.';
   }
+  PROVIDERS = pv; PROMPTS = pr.current; DEFAULTS = pr.defaults; customized = pr.customized;
   FIELDS.forEach(f=>{ if(form[f]) $('f-'+f).value = form[f]; });
   $('chain').checked = !!store.get('chain', false);
   if(!PROVIDERS.some(p=>p.id===settings.provider)) settings.provider = PROVIDERS[0].id;
